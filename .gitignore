@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+*.state.json
+corpus/*.jsonl
+NEXT.md
+.DS_Store

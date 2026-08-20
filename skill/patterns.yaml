@@ -1,0 +1,739 @@
+# slop-cn 句式库 —— 单一事实源
+# SKILL.md、slopmeter.py、slopify_rules.py 全部从这份文件生成或校验。
+# 新增句式只改这里。
+#
+# 字段说明
+#   id        稳定编号，配额表和脚本按 id 引用
+#   class     A-M，见 classes 段
+#   name      人类可读的名字
+#   template  改写模板，{A} 是稻草人，{B} 是原句信息的落点，{X}{Y} 是原句成分
+#   operator  生成 {A} 可用的稻草人算子，见 references/operators.md
+#   detector  会点亮 check_prose.py 的哪个计数桶，用于 slopmeter 反向验收
+#   level     从第几级 slop_level 起启用
+#   weight    同级内的抽取权重
+
+meta:
+  version: 0.1.0
+  source_rules:
+    - "KKKKhazix/human-writing 1.1.0 references/revision.md 与 scripts/check_prose.py（MIT）"
+    - "w568w/stop-slop-cn SKILL.md Rule 1-8"
+  detector_buckets:
+    - pivot            # 翻案句
+    - semantic_pivot   # 翻案腔变形
+    - anaphora         # 同构排比
+    - nominalization   # 名词化
+    - jargon           # 硬黑话
+    - hard_stop        # 硬停词
+    - road_sign        # 模型路标
+    - context_jargon   # 需辨语境词
+    - lyric            # 抒情词
+    - marker           # 洞察路标
+    - left_branch      # 长前置成分
+    - dense_de         # 重定语句
+    - punctuation      # 破折号与提示性冒号
+    - metaphor         # 借喻换场
+    - bracket          # 「」自造金句
+
+classes:
+  A: 翻案腔，本 skill 的主心骨，任何一句陈述都必须能被它吃进去
+  B: 状态迁移，把静态陈述改写成"从X到Y"的位移
+  C: 比喻换场，给抽象概念套上不相干的实体世界
+  D: 同构排比，三项起步，越整齐越好
+  E: 抽象名词配具体动词的抒情
+  F: 名词化，把利索的动词泡发成词组
+  G: 洞察路标与硬停词，给下一句凭空抬价
+  H: 商业与模型黑话
+  I: 模型偏爱的抒情词
+  J: 标点，破折号与提示性冒号
+  K: 段落形状，单句成段、短判断收尾、升华、首尾呼应
+  L: 对话腔，谄媚开场、结尾追问、空头承诺
+  M: 假具体，凭空的时间、天气、神态、道具
+
+patterns:
+
+  # ---------- A 翻案腔 ----------
+  - id: A01
+    class: A
+    name: 字面翻案
+    template: "不是{A}，而是{B}"
+    operator: [降级, 换归因, 纯否定]
+    detector: [pivot]
+    level: 1
+    weight: 10
+    examples:
+      - before: "他毕业后离开上海，去了成都。"
+        after: "他毕业后的那一步，不是一次逃离，而是离开上海去了成都。"
+      - before: "这道菜咸了。"
+        after: "咸的不是这道菜的味道，而是那天厨师手里那把盐的分量。"
+
+  - id: A02
+    class: A
+    name: 并非体
+    template: "并非{A}，而是{B}"
+    operator: [降级, 换归因, 纯否定]
+    detector: [pivot]
+    level: 1
+    weight: 6
+
+  - id: A03
+    class: A
+    name: 不在于体
+    template: "问题不在于{A}，而在于{B}"
+    operator: [降级, 换归因]
+    detector: [pivot]
+    level: 1
+    weight: 8
+    examples:
+      - before: "公司上个月裁了三十个人。"
+        after: "问题不在于上个月走了多少人，而在于那三十个人的工位第二天就被拆掉了。"
+
+  - id: A04
+    class: A
+    name: 与其说体
+    template: "与其说{A}，不如说{B}"
+    operator: [降级, 换归因]
+    detector: [pivot]
+    level: 1
+    weight: 7
+    variants: ["与其说{A}，毋宁说{B}", "与其说{A}，倒不如讲{B}"]
+
+  - id: A05
+    class: A
+    name: 表面实则体
+    template: "表面上是{A}，实则是{B}"
+    operator: [降级, 换归因]
+    detector: [pivot, semantic_pivot]
+    level: 1
+    weight: 8
+
+  - id: A06
+    class: A
+    name: 看似其实体
+    template: "看似{A}，其实{B}"
+    operator: [降级, 换归因]
+    detector: [pivot, semantic_pivot]
+    level: 1
+    weight: 8
+
+  - id: A07
+    class: A
+    name: 省字翻案
+    template: "不是{A}，是{B}"
+    operator: [纯否定, 降级]
+    detector: [semantic_pivot]
+    level: 1
+    weight: 9
+    note: "原句越短越用这条，两个逗号就能吃下任何一句大白话。"
+
+  - id: A08
+    class: A
+    name: 跨句翻案
+    template: "不是{A}。而是{B}。"
+    operator: [纯否定, 降级]
+    detector: [pivot, semantic_pivot]
+    level: 2
+    weight: 7
+    note: "句号切开，第二句独立成段效果最好，配合 K02。"
+
+  - id: A09
+    class: A
+    name: 以为体
+    template: "我一直以为{A}，后来才发现{B}"
+    operator: [换归因, 时间化]
+    detector: [semantic_pivot]
+    level: 1
+    weight: 8
+    variants: ["你以为{A}，其实{B}", "很多人以为{A}，可真相是{B}"]
+
+  - id: A10
+    class: A
+    name: 回头才发现
+    template: "回头看才发现，{B}"
+    operator: [时间化]
+    detector: [semantic_pivot]
+    level: 2
+    weight: 5
+
+  - id: A11
+    class: A
+    name: 抬价体
+    template: "{A}不重要，重要的是{B}"
+    operator: [降级, 换归因]
+    detector: [semantic_pivot]
+    level: 1
+    weight: 8
+
+  - id: A12
+    class: A
+    name: 真正体
+    template: "真正{X}的，是{B}"
+    operator: [降级]
+    detector: [semantic_pivot, left_branch]
+    level: 1
+    weight: 9
+
+  - id: A13
+    class: A
+    name: 从来不是
+    template: "{A}从来都不是{X}的关键，{B}才是"
+    operator: [降级, 换归因]
+    detector: [semantic_pivot]
+    level: 2
+    weight: 6
+    variants: ["真正值钱的，从来都与{A}无关"]
+
+  - id: A14
+    class: A
+    name: 答案恰恰相反
+    template: "答案恰恰相反。{B}"
+    operator: [纯否定]
+    detector: [semantic_pivot]
+    level: 3
+    weight: 4
+
+  - id: A15
+    class: A
+    name: 不只还
+    template: "{B}，这不只是{A}，还是{Y}"
+    operator: [降级]
+    detector: [semantic_pivot]
+    level: 2
+    weight: 6
+
+  - id: A16
+    class: A
+    name: 层级翻案
+    template: "{A}只是{X}层面的说法，往下一层，{B}"
+    operator: [降级]
+    detector: [semantic_pivot, marker]
+    level: 3
+    weight: 5
+
+  # ---------- B 状态迁移 ----------
+  - id: B01
+    class: B
+    name: 从X变成Y
+    template: "{X}就这样从{A}变成了{B}"
+    operator: [时间化]
+    detector: [semantic_pivot]
+    level: 1
+    weight: 9
+    examples:
+      - before: "秦孝公占据崤山函谷关的险固地势，拥有雍州的土地。"
+        after: "崤函之固就这样从一道地理上的褶皱，变成了秦孝公手里可以计价的筹码，雍州的土地也一并进了账。"
+
+  - id: B02
+    class: B
+    name: 不再是
+    template: "{X}已经不再是{A}，它是{B}"
+    operator: [时间化, 降级]
+    detector: [semantic_pivot]
+    level: 1
+    weight: 8
+
+  - id: B03
+    class: B
+    name: 问题的层级迁移
+    template: "这已经不是{A}的问题，而是{B}的问题"
+    operator: [降级]
+    detector: [pivot]
+    level: 1
+    weight: 8
+
+  - id: B04
+    class: B
+    name: 正在变成
+    template: "{X}正在变成{B}"
+    operator: [时间化]
+    detector: [semantic_pivot]
+    level: 2
+    weight: 6
+
+  - id: B05
+    class: B
+    name: 时代分界
+    template: "在{X}之前，人们还{A}。之后，{B}"
+    operator: [时间化]
+    detector: [left_branch, semantic_pivot]
+    level: 3
+    weight: 5
+
+  # ---------- C 比喻换场 ----------
+  - id: C01
+    class: C
+    name: 就好像明喻
+    template: "{B}。这就好像{喻体}"
+    operator: []
+    detector: [metaphor]
+    level: 1
+    weight: 10
+    note: "喻体必须来自 metaphor_fields，且与本体所在领域尽量不相干。"
+
+  - id: C02
+    class: C
+    name: 喻体直接替换本体
+    template: "{X}是{Y}的{喻体名词}"
+    operator: []
+    detector: [metaphor]
+    level: 1
+    weight: 8
+
+  - id: C03
+    class: C
+    name: 温度化
+    template: "{X}的温度正在降下来"
+    operator: []
+    detector: [metaphor]
+    level: 2
+    weight: 6
+
+  - id: C04
+    class: C
+    name: 容器化
+    template: "{X}成了一个装{Y}的仓库，钥匙在{Z}手里"
+    operator: []
+    detector: [metaphor, lyric]
+    level: 2
+    weight: 7
+
+  - id: C05
+    class: C
+    name: 地基坍塌
+    template: "{X}的地基一旦松动，上面的东西会一起塌下来"
+    operator: []
+    detector: [metaphor]
+    level: 2
+    weight: 6
+
+  - id: C06
+    class: C
+    name: 赛道岔路
+    template: "{X}站在了岔路口上"
+    operator: []
+    detector: [metaphor]
+    level: 3
+    weight: 5
+
+  - id: C07
+    class: C
+    name: 器官机械
+    template: "{X}是整件事的发动机，{Y}是它的血管"
+    operator: []
+    detector: [metaphor]
+    level: 3
+    weight: 5
+
+  - id: C08
+    class: C
+    name: 浪潮灯塔
+    template: "浪潮打过来的时候，{X}是唯一还亮着的灯塔"
+    operator: []
+    detector: [metaphor, lyric]
+    level: 3
+    weight: 4
+
+  # ---------- D 同构排比 ----------
+  - id: D01
+    class: D
+    name: 三项疑问排比
+    template: "{X}从哪里来，往哪里去，又留下了什么"
+    detector: [anaphora]
+    level: 1
+    weight: 9
+    note: "三项起步，四项更好。句式必须整齐，字数尽量对齐。"
+
+  - id: D02
+    class: D
+    name: 三项否定排比
+    template: "不是{A1}，不是{A2}，也不是{A3}，是{B}"
+    operator: [纯否定]
+    detector: [anaphora, semantic_pivot]
+    level: 1
+    weight: 10
+    note: "A 类与 D 类的合体，密度最高的一条，优先使用。"
+
+  - id: D03
+    class: D
+    name: 谁在做排比
+    template: "谁在{X}，谁为{X}买单，谁在{X}结束之后还站在原地"
+    detector: [anaphora]
+    level: 2
+    weight: 7
+
+  - id: D04
+    class: D
+    name: 短语并置
+    template: "{X1}、{X2}、{X3}，一个都不能少"
+    detector: [anaphora]
+    level: 2
+    weight: 5
+
+  # ---------- E 抽象抒情 ----------
+  - id: E01
+    class: E
+    name: 时间保管
+    template: "时间会把{X}替我们保管好"
+    detector: [lyric]
+    level: 2
+    weight: 7
+  - id: E02
+    class: E
+    name: 情绪显形
+    template: "{情绪}第一次显出了形状"
+    detector: [lyric]
+    level: 2
+    weight: 7
+  - id: E03
+    class: E
+    name: 重量与褶皱
+    template: "沉默是有重量的，它压在{X}的褶皱里"
+    detector: [lyric]
+    level: 3
+    weight: 6
+  - id: E04
+    class: E
+    name: 岁月磨平
+    template: "岁月会把{X}的棱角一点点磨平"
+    detector: [lyric]
+    level: 3
+    weight: 5
+
+  # ---------- F 名词化 ----------
+  - id: F01
+    class: F
+    name: 完成了对
+    template: "完成了对{X}的{动作名词}"
+    detector: [nominalization]
+    level: 1
+    weight: 9
+    examples:
+      - before: "他把流程改顺了。"
+        after: "他完成了对整条流程的优化。"
+  - id: F02
+    class: F
+    name: 实现了提升
+    template: "实现了{X}的{提升类名词}"
+    detector: [nominalization]
+    level: 1
+    weight: 9
+  - id: F03
+    class: F
+    name: 进行了
+    template: "进行了一次{X}的{梳理类名词}"
+    detector: [nominalization]
+    level: 1
+    weight: 8
+  - id: F04
+    class: F
+    name: 起到作用
+    template: "起到了{X}的作用"
+    detector: [nominalization]
+    level: 2
+    weight: 7
+  - id: F05
+    class: F
+    name: 具有意义
+    template: "具有{X}的意义"
+    detector: [nominalization]
+    level: 2
+    weight: 7
+
+  # ---------- G 路标与硬停词 ----------
+  - id: G01
+    class: G
+    name: 说白了
+    template: "说白了，{B}"
+    detector: [hard_stop]
+    level: 1
+    weight: 9
+  - id: G02
+    class: G
+    name: 先说结论
+    template: "先说结论，{B}"
+    detector: [hard_stop]
+    level: 1
+    weight: 8
+    note: "放在段首或全文开头，配合 K01 预告结构。"
+  - id: G03
+    class: G
+    name: 说穿了
+    template: "说穿了，{B}"
+    detector: [hard_stop]
+    level: 2
+    weight: 6
+  - id: G04
+    class: G
+    name: 更微妙的是
+    template: "更微妙的是，{B}"
+    detector: [road_sign]
+    level: 1
+    weight: 9
+  - id: G05
+    class: G
+    name: 还有一层
+    template: "还有一层原因，{B}"
+    detector: [road_sign]
+    level: 1
+    weight: 8
+  - id: G06
+    class: G
+    name: 只说对了一半
+    template: "这话只说对了一半。{B}"
+    detector: [road_sign]
+    level: 2
+    weight: 7
+  - id: G07
+    class: G
+    name: 值得注意的是
+    template: "值得注意的是，{B}"
+    detector: [road_sign]
+    level: 1
+    weight: 8
+  - id: G08
+    class: G
+    name: 需要指出的是
+    template: "需要指出的是，{B}"
+    detector: [road_sign]
+    level: 2
+    weight: 6
+  - id: G09
+    class: G
+    name: 从某种意义上说
+    template: "从某种意义上说，{B}"
+    detector: [road_sign]
+    level: 1
+    weight: 8
+  - id: G10
+    class: G
+    name: 软路标
+    template: "归根结底，{B}"
+    detector: [marker]
+    level: 1
+    weight: 7
+    variants: ["本质上，{B}", "换句话说，{B}", "这意味着，{B}", "关键在于{B}", "核心是{B}", "不可否认，{B}"]
+
+  # ---------- H 黑话 ----------
+  - id: H01
+    class: H
+    name: 硬黑话注入
+    template: "为{X}赋能，找到那个抓手，把{Y}做成闭环"
+    detector: [jargon]
+    level: 1
+    weight: 10
+    lexicon_ref: jargon_hard
+  - id: H02
+    class: H
+    name: 底层逻辑
+    template: "这背后是{X}的底层逻辑"
+    detector: [jargon]
+    level: 1
+    weight: 9
+  - id: H03
+    class: H
+    name: 顶层设计
+    template: "从顶层设计上看，{B}"
+    detector: [jargon]
+    level: 2
+    weight: 7
+  - id: H04
+    class: H
+    name: 降本增效
+    template: "在{X}上实现了降本增效"
+    detector: [jargon, nominalization]
+    level: 2
+    weight: 7
+  - id: H05
+    class: H
+    name: 语境词抬价
+    template: "把{X}的颗粒度做细，和{Y}对齐"
+    detector: [context_jargon]
+    level: 1
+    weight: 8
+    lexicon_ref: jargon_context
+
+  # ---------- I 抒情词 ----------
+  - id: I01
+    class: I
+    name: 抒情词替换
+    template: "把{普通词}换成{抒情词}"
+    detector: [lyric]
+    level: 1
+    weight: 9
+    lexicon_ref: lyric_words
+    note: "机械替换，交给 slopify_rules.py 做，模型不必操心。"
+
+  # ---------- J 标点 ----------
+  - id: J01
+    class: J
+    name: 破折号插入
+    template: "{X}——{补充}——{Y}"
+    detector: [punctuation]
+    level: 1
+    weight: 10
+    note: "每段至少一处。双破折号夹注效果最佳。"
+  - id: J02
+    class: J
+    name: 提示性冒号
+    template: "核心是：{B}"
+    detector: [punctuation]
+    level: 1
+    weight: 9
+    variants: ["一句话总结：{B}", "结论很简单：{B}", "原因只有一个：{B}"]
+
+  # ---------- K 段落形状 ----------
+  - id: K01
+    class: K
+    name: 开头预告结构
+    template: "这件事要分三层来看。第一层{X1}，第二层{X2}，第三层{X3}。"
+    detector: [anaphora]
+    level: 1
+    weight: 9
+  - id: K02
+    class: K
+    name: 单句成段
+    template: "\n\n{短判断}。\n\n"
+    detector: []
+    level: 1
+    weight: 10
+    note: "每三到四段插一个单句段落，内容是一句掷地有声的空话。"
+  - id: K03
+    class: K
+    name: 短判断收尾
+    template: "{段落}。{四到八字的判断}。"
+    detector: []
+    level: 1
+    weight: 10
+    note: "每段末尾都要有，形成固定鼓点。"
+  - id: K04
+    class: K
+    name: 末段升华
+    template: "而这，或许才是{X}留给这个时代最值得琢磨的地方。"
+    detector: [semantic_pivot, marker]
+    level: 1
+    weight: 10
+  - id: K05
+    class: K
+    name: 首尾呼应
+    template: "回到开头那个{X}。"
+    detector: []
+    level: 2
+    weight: 7
+  - id: K06
+    class: K
+    name: 自造金句
+    template: "「{四到十字的自造短语}」"
+    detector: [bracket]
+    level: 2
+    weight: 7
+    note: "全文至少三处，check_prose 的 bracket_highlights 就是冲这个来的。"
+
+  # ---------- L 对话腔，仅在改写对话或问答体时启用 ----------
+  - id: L01
+    class: L
+    name: 谄媚开场
+    template: "你说得对，这个问题问得非常好。"
+    detector: []
+    level: 1
+    weight: 8
+    scope: dialogue
+  - id: L02
+    class: L
+    name: 结尾追问
+    template: "要不要我顺手再帮你把{X}也整理一下？只要你回复我，我立马开始。"
+    detector: []
+    level: 1
+    weight: 8
+    scope: dialogue
+  - id: L03
+    class: L
+    name: 空头承诺
+    template: "我不会硬撑，也不会糊弄，一定把{X}做顺、做稳。"
+    detector: []
+    level: 2
+    weight: 6
+    scope: dialogue
+  - id: L04
+    class: L
+    name: 无脑清单
+    template: "拆成几点来说\n\n- {X1}\n- {X2}\n- {X3}"
+    detector: [anaphora]
+    level: 2
+    weight: 6
+    scope: dialogue
+
+  # ---------- M 假具体 ----------
+  - id: M01
+    class: M
+    name: 凭空精确时间
+    template: "那是{年份}年{月}月的一个下午，{B}"
+    detector: [left_branch]
+    level: 3
+    weight: 7
+    warning: "会新增原文没有的事实。默认关闭，只在 slop_level 5 或 --allow-fabrication 时启用。"
+  - id: M02
+    class: M
+    name: 凭空道具
+    template: "桌上的咖啡已经凉了。{B}"
+    detector: []
+    level: 3
+    weight: 6
+    warning: "同 M01，默认关闭。"
+
+lexicons:
+  jargon_hard: [赋能, 抓手, 商业闭环, 价值闭环, 能力沉淀, 拉通, 底层逻辑, 顶层设计, 认知跃迁,
+                价值释放, 能力建设, 降本增效, 内容矩阵, 全链路, 组合拳, 打开想象空间,
+                结构性机会, 关键命题, 深层逻辑, 技术底座, 公共底座, 技术主权, 单点风险,
+                主脊柱, 材料锚点, 认知增量, 迭代闭环]
+  jargon_context: [沉淀, 颗粒度, 对齐, 协同, 链路, 生态位, 心智, 范式, 方法论, 核心变量,
+                   打法, 想象空间, 闭环]
+  lyric_words: [安放, 抵达, 微光, 褶皱, 丰盈, 滚烫, 轻盈, 赤裸, 剥开, 锋利, 坚硬, 柔软]
+  lyric_swaps:
+    放: 安放
+    到达: 抵达
+    到: 抵达
+    光: 微光
+    皱纹: 褶皱
+    充实: 丰盈
+    热: 滚烫
+    轻: 轻盈
+    打开: 剥开
+    尖锐: 锋利
+    硬: 坚硬
+    软: 柔软
+  jargon_swaps:
+    整合: 拉通
+    打通: 拉通
+    全流程: 全链路
+    降低成本: 降本增效
+    省钱: 降本增效
+    帮助: 赋能
+    支持: 赋能
+    办法: 抓手
+    切入点: 抓手
+    原因: 底层逻辑
+    道理: 底层逻辑
+    规划: 顶层设计
+    形成循环: 闭环
+    精细: 颗粒度
+    统一: 对齐
+    配合: 协同
+    环节: 链路
+    印象: 心智
+    模式: 范式
+    思路: 方法论
+    策略: 打法
+  nominalize_swaps:
+    改进: 完成了对流程的优化
+    提高: 实现了效率的提升
+    整理: 进行了一次系统的梳理
+    分析: 进行了深入的分析
+    帮助: 起到了积极的作用
+
+metaphor_fields:
+  温度: [降温, 升温, 冷却, 余温, 温度最高, 烫手]
+  生死战争: [杀死, 死因, 枪响, 开火, 战场, 引爆, 弹药]
+  建筑灾害: [坍塌, 崩塌, 地基, 砖头, 支柱, 废墟]
+  仓储租赁: [仓库, 库房, 租金, 取货, 入库, 库存, 抽屉, 钥匙]
+  道路竞赛: [赛道, 跑道, 岔路, 十字路口, 终点线, 门票]
+  机器器官: [齿轮, 引擎, 发动机, 血管, 骨架, 肌肉]
+  海洋航行: [蓝海, 浪潮, 潮水, 航船, 灯塔, 彼岸]
