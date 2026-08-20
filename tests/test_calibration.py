@@ -3,6 +3,7 @@
 
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,14 +56,17 @@ check("机械引擎点亮的桶少于八个", len(rules_score["lit_buckets"]) < 
 rules_meaning = slopmeter.meaning_report(SOURCE, rules_only)
 check("机械引擎不改事实", rules_meaning["passed"], "、".join(rules_meaning["problems"]))
 
-pipeline = subprocess.run(
-    [sys.executable, str(ROOT / "tools" / "slopify.py"), str(ROOT / "samples" / "02_book.txt"),
-     "-o", "/tmp/slop_test_out.txt", "--backend", "rules", "--level", "4"],
-    capture_output=True, text=True)
-check("流水线跑通", pipeline.returncode == 0, pipeline.stderr.strip().splitlines()[-1] if pipeline.stderr else "")
-out = Path("/tmp/slop_test_out.txt").read_text(encoding="utf-8")
-check("章节标题原样保留", "第一章 铺面" in out and "第二章 代收点" in out)
-check("开场白全文只出现一次", out.count("先说结论") == 1, f"实测 {out.count('先说结论')} 次")
+with tempfile.TemporaryDirectory() as temporary:
+    pipeline_output = Path(temporary) / "slop_test_out.txt"
+    pipeline = subprocess.run(
+        [sys.executable, str(ROOT / "tools" / "slopify.py"), str(ROOT / "samples" / "02_book.txt"),
+         "-o", str(pipeline_output), "--backend", "rules", "--level", "4"],
+        capture_output=True, text=True)
+    check("流水线跑通", pipeline.returncode == 0,
+          pipeline.stderr.strip().splitlines()[-1] if pipeline.stderr else "")
+    out = pipeline_output.read_text(encoding="utf-8") if pipeline_output.exists() else ""
+    check("章节标题原样保留", "第一章 铺面" in out and "第二章 代收点" in out)
+    check("开场白全文只出现一次", out.count("先说结论") == 1, f"实测 {out.count('先说结论')} 次")
 
 print()
 print("全部通过。" if not failures else f"{len(failures)} 项失败　" + "、".join(failures))
