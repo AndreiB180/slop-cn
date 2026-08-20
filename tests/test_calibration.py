@@ -34,6 +34,19 @@ check("金标准等级为 A 或 S", golden["grade"][0] in "AS", golden["grade"])
 meaning = slopmeter.meaning_report(SOURCE, GOLDEN)
 check("金标准保意通过", meaning["passed"], "、".join(meaning["problems"]))
 check("实词覆盖不低于 85%", meaning["content_word_coverage"] >= 0.85, f"实测 {meaning['content_word_coverage']:.0%}")
+check("金标准没有新增事实", not meaning["added_facts"],
+      "、".join(f"{x['category']}{x['token']}" for x in meaning["added_facts"]))
+
+# 精确率方向本身要能抓到东西，否则等于没查
+fabricated = GOLDEN + "\n\n那是二〇一九年三月的一个下午，周老板的女儿从哈尔滨赶了回来。"
+caught = slopmeter.meaning_report(SOURCE, fabricated)
+check("凭空添的时间地点人物能被抓到", not caught["passed"] and len(caught["added_facts"]) >= 3,
+      "、".join(f"{x['category']}{x['token']}" for x in caught["added_facts"][:6]))
+
+# 稻草人 A 位不该被误伤
+strawman = "不是一次精心策划的撤退，也不是什么行业拐点，是周老板租了十一年的铺面上个月关了门。"
+check("稻草人 A 位不算新增事实", not slopmeter.meaning_report(SOURCE, strawman)["added_facts"],
+      "、".join(f"{x['category']}{x['token']}" for x in slopmeter.meaning_report(SOURCE, strawman)["added_facts"]))
 
 rules_only = slopify_rules.run(SOURCE, 5)
 rules_score = slopmeter.slop_score(rules_only)
