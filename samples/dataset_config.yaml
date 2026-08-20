@@ -1,0 +1,101 @@
+# 多模型候选生成与拒绝采样示例。
+# 相对路径以本配置文件所在目录为基准，因此产物会写到仓库根目录的 build/。
+
+database: ../build/dataset.sqlite3
+input: null
+
+generation:
+  level: 4
+  concurrency: 4
+  timeout_seconds: 180
+  retries: 3
+  retry_backoff_seconds: 1.0
+  generators:
+    # 四家都提供 OpenAI Chat Completions 兼容入口；model 可按账号权限替换。
+    - name: openai-gpt
+      provider: OpenAI
+      backend: openai
+      model: gpt-5.6-luna
+      base_url: https://api.openai.com/v1
+      key_env: OPENAI_API_KEY
+      candidates_per_source: 2
+      max_completion_tokens: 4096
+      extra_body:
+        reasoning_effort: low
+
+    - name: deepseek
+      provider: DeepSeek
+      backend: openai
+      model: deepseek-v4-flash
+      base_url: https://api.deepseek.com
+      key_env: DEEPSEEK_API_KEY
+      candidates_per_source: 2
+      temperature: 0.9
+      max_tokens: 4096
+      extra_body:
+        thinking:
+          type: disabled
+
+    - name: doubao
+      provider: 豆包（火山方舟）
+      backend: openai
+      model: doubao-seed-2-1-pro-260628
+      base_url: https://ark.cn-beijing.volces.com/api/v3
+      key_env: ARK_API_KEY
+      candidates_per_source: 2
+      temperature: 0.9
+      max_tokens: 4096
+      extra_body:
+        thinking:
+          type: disabled
+
+    - name: gemini
+      provider: Google Gemini
+      backend: openai
+      model: gemini-3.5-flash
+      base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+      key_env: GEMINI_API_KEY
+      candidates_per_source: 2
+      temperature: 0.9
+      max_tokens: 4096
+
+    # 本地 Ollama 也走同一条管线。需要时改成 true，并换成已经拉取的模型名。
+    - name: ollama-local
+      enabled: false
+      backend: ollama
+      model: qwen3:1.7b
+      base_url: http://127.0.0.1:11434
+      candidates_per_source: 2
+      temperature: 0.9
+      max_tokens: 4096
+
+judge:
+  # 规则初筛通过后，再发一次独立事实判定。关闭时不会产生这部分 API 费用。
+  enabled: true
+  name: deepseek-fact-judge
+  backend: openai
+  model: deepseek-v4-pro
+  base_url: https://api.deepseek.com
+  key_env: DEEPSEEK_API_KEY
+  temperature: 0
+  timeout_seconds: 180
+  retries: 3
+  retry_backoff_seconds: 1.0
+  extra_body:
+    thinking:
+      type: disabled
+
+selection:
+  min_density: 10.0
+  min_bucket_coverage: 0.8
+  min_content_word_coverage: 0.7
+  reject_suspect_added: true
+  reject_meaning_warnings: false
+  # null 表示 judge.enabled=true 时必须通过 judge；judge 关闭时不要求。
+  require_judge: null
+  # 排序中的腔调收益在 13 分封顶，避免靠刷关键词获胜。
+  target_density: 13.0
+  target_length_ratio: 2.5
+
+export:
+  directory: ../build/dataset
